@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>PWA Notepad</title>
+
+  <!-- PWA Meta -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0f172a">
+
+  <!-- Manifest (embedded via JS later) -->
+  <link rel="manifest" id="manifest-placeholder">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: white;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      padding: 10px;
+      background: #1e293b;
+      text-align: center;
+      font-weight: bold;
+    }
+
+    textarea {
+      flex: 1;
+      width: 100%;
+      border: none;
+      outline: none;
+      padding: 15px;
+      font-size: 16px;
+      resize: none;
+      background: #020617;
+      color: #38bdf8;
+    }
+
+    .status {
+      padding: 5px;
+      font-size: 12px;
+      text-align: center;
+      background: #1e293b;
+    }
+  </style>
+</head>
+
+<body>
+
+<header>📒 PWA Notepad</header>
+
+<textarea id="note" placeholder="Write something..."></textarea>
+
+<div class="status" id="status">Saved locally ✔</div>
+
+<script>
+/* =========================
+   LOCAL STORAGE (OFFLINE DATA)
+========================= */
+const note = document.getElementById("note");
+const status = document.getElementById("status");
+
+// Load saved note
+note.value = localStorage.getItem("note") || "";
+
+// Save automatically
+note.addEventListener("input", () => {
+  localStorage.setItem("note", note.value);
+  status.textContent = "Saved ✔ " + new Date().toLocaleTimeString();
+});
+
+
+/* =========================
+   MANIFEST (INLINE)
+========================= */
+const manifest = {
+  name: "PWA Notepad",
+  short_name: "Notepad",
+  start_url: ".",
+  display: "standalone",
+  background_color: "#0f172a",
+  theme_color: "#0f172a",
+  icons: []
+};
+
+const blob = new Blob([JSON.stringify(manifest)], {type: 'application/json'});
+const manifestURL = URL.createObjectURL(blob);
+document.getElementById("manifest-placeholder").setAttribute("href", manifestURL);
+
+
+/* =========================
+   SERVICE WORKER (INLINE)
+========================= */
+if ('serviceWorker' in navigator) {
+
+  const swCode = `
+    const CACHE_NAME = 'notepad-cache-v1';
+
+    self.addEventListener('install', event => {
+      event.waitUntil(
+        caches.open(CACHE_NAME).then(cache => {
+          return cache.addAll(['./']);
+        })
+      );
+      self.skipWaiting();
+    });
+
+    self.addEventListener('fetch', event => {
+      event.respondWith(
+        caches.match(event.request).then(response => {
+          return response || fetch(event.request);
+        })
+      );
+    });
+  `;
+
+  const swBlob = new Blob([swCode], { type: "text/javascript" });
+  const swURL = URL.createObjectURL(swBlob);
+
+  navigator.serviceWorker.register(swURL)
+    .then(() => console.log("Service Worker Registered"))
+    .catch(err => console.error(err));
+}
+</script>
+
+</body>
+</html>
